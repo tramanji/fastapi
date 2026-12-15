@@ -154,14 +154,21 @@ def home():
     <h2>Application Status</h2>
     <p class="status" id="status">Checking...</p>
 
-    <h2>Add Inventory Item</h2>
+    <h2 id="formTitle">Add Inventory Item</h2>
+
+    <input type="hidden" id="itemId">
 
     <div class="form-grid">
         <input id="name" placeholder="Item name">
         <input id="description" placeholder="Description">
     </div>
 
-    <button onclick="addItem()">Add Item</button>
+    <button onclick="saveItem()" id="saveButton">Add Item</button>
+
+<button onclick="resetForm()" id="cancelButton"
+        style="display:none;background:#64748b;">
+    Cancel Update
+</button>
 
     <p id="message" class="message"></p>
 
@@ -186,6 +193,7 @@ def home():
 
 <script>
 
+
 async function loadItems() {
     try {
         const response = await fetch('/items');
@@ -200,6 +208,7 @@ async function loadItems() {
         table.innerHTML = '';
 
         data.forEach(item => {
+
             const row = document.createElement('tr');
 
             [item.id, item.name, item.description].forEach(value => {
@@ -209,21 +218,144 @@ async function loadItems() {
             });
 
             const actionCell = document.createElement('td');
-            const button = document.createElement('button');
 
-            button.textContent = 'Delete';
-            button.className = 'delete';
-            button.onclick = () => deleteItem(item.id);
+            // Edit button
+            const editButton = document.createElement('button');
+            editButton.textContent = 'Edit';
+            editButton.style.marginRight = '6px';
+            editButton.onclick = () => editItem(item.id);
 
-            actionCell.appendChild(button);
+            // Delete button
+            const deleteButton = document.createElement('button');
+            deleteButton.textContent = 'Delete';
+            deleteButton.className = 'delete';
+            deleteButton.onclick = () => deleteItem(item.id);
+
+            actionCell.appendChild(editButton);
+            actionCell.appendChild(deleteButton);
+
             row.appendChild(actionCell);
-
             table.appendChild(row);
         });
 
     } catch (error) {
         document.getElementById('message').textContent = error.message;
     }
+}
+
+
+// Load existing item into form for editing
+async function editItem(id) {
+
+    try {
+
+        const response = await fetch('/items/' + id);
+
+        if (!response.ok) {
+            throw new Error('Unable to fetch item');
+        }
+
+        const item = await response.json();
+
+        document.getElementById('itemId').value = item.id;
+        document.getElementById('name').value = item.name;
+        document.getElementById('description').value =
+            item.description || '';
+
+        document.getElementById('formTitle').textContent =
+            'Update Inventory Item';
+
+        document.getElementById('saveButton').textContent =
+            'Update Item';
+
+        document.getElementById('cancelButton').style.display =
+            'inline-block';
+
+        document.getElementById('name').focus();
+
+    } catch (error) {
+
+        alert(error.message);
+
+    }
+}
+
+
+// Add or Update item
+async function saveItem() {
+
+    const id = document.getElementById('itemId').value;
+
+    const name = document.getElementById('name').value.trim();
+
+    const description =
+        document.getElementById('description').value.trim();
+
+    if (!name) {
+        alert('Please enter an item name');
+        return;
+    }
+
+    const url = id ? '/items/' + id : '/items';
+
+    const method = id ? 'PUT' : 'POST';
+
+    try {
+
+        const response = await fetch(url, {
+
+            method: method,
+
+            headers: {
+                'Content-Type': 'application/json'
+            },
+
+            body: JSON.stringify({
+                name: name,
+                description: description
+            })
+
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || 'Unable to save item');
+        }
+
+        document.getElementById('message').textContent =
+            id ? 'Item updated successfully' :
+                 'Item added successfully';
+
+        resetForm();
+
+        await loadItems();
+
+    } catch (error) {
+
+        alert(error.message);
+
+    }
+}
+
+
+// Reset form after update or cancel
+function resetForm() {
+
+    document.getElementById('itemId').value = '';
+
+    document.getElementById('name').value = '';
+
+    document.getElementById('description').value = '';
+
+    document.getElementById('formTitle').textContent =
+        'Add Inventory Item';
+
+    document.getElementById('saveButton').textContent =
+        'Add Item';
+
+    document.getElementById('cancelButton').style.display =
+        'none';
 }
 
 
@@ -359,6 +491,30 @@ def get_item(item_id: int):
         )
 
     return item
+
+
+@app.put("/items/{item_id}")
+def update_item(item_id: int, item: Item):
+
+    updated = database.update_item(
+        item_id,
+        item.name,
+        item.description
+    )
+
+    if not updated:
+        raise HTTPException(
+            status_code=404,
+            detail="Item not found"
+        )
+
+    return {
+        "message": "Item updated successfully",
+        "id": item_id,
+        "name": item.name,
+        "description": item.description
+    }
+
 
 
 @app.delete("/items/{item_id}")

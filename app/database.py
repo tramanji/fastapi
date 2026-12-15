@@ -65,3 +65,20 @@ def delete_item(item_id):
         )
 
         return cursor.rowcount > 0
+
+
+def update_item(item_id, name, description):
+
+    with get_connection() as conn:
+
+        cursor = conn.execute(
+            """
+            UPDATE items
+            SET name = ?, description = ?
+            WHERE id = ?
+            """,
+            (name, description, item_id)
+        )
+
+        return cursor.rowcount > 0
+
