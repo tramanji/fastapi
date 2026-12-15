@@ -1,0 +1,68 @@
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: fastapi-demo
+
+spec:
+  replicas: 1
+
+  strategy:
+    type: Recreate
+
+  selector:
+    matchLabels:
+      app: fastapi-demo
+
+  template:
+    metadata:
+      labels:
+        app: fastapi-demo
+
+    spec:
+      containers:
+        - name: fastapi
+
+          image: fastapi-demo:1
+
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 8000
+
+          env:
+            - name: DB_PATH
+              value: /data/inventory.db
+
+          volumeMounts:
+            - name: database-storage
+              mountPath: /data
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+
+            limits:
+              cpu: 500m
+              memory: 256Mi
+
+      volumes:
+        - name: database-storage
+          persistentVolumeClaim:
+            claimName: fastapi-pvc
