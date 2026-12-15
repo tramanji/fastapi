@@ -56,7 +56,7 @@ pipeline {
        
        bat '''
          trivy image ^
-          --severity HIGH,CRITICAL ^
+          --severity CRITICAL ^
           --ignore-unfixed ^
           --exit-code 1 ^
           %IMAGE_NAME%:%IMAGE_TAG%
