@@ -1,4 +1,3 @@
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -98,4 +97,37 @@ def test_item_not_found(client):
 
     response = client.get("/items/999")
 
+    assert response.status_code == 404
+
+
+def test_update_item(client):
+    created = client.post(
+        "/items",
+        json={"name": "Ubuntu", "description": "Linux"}
+    ).json()
+
+    response = client.put(
+        f"/items/{created['id']}",
+        json={"name": "Ubuntu 24.04", "description": "LTS"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Ubuntu 24.04"
+
+    fetched = client.get(f"/items/{created['id']}")
+    assert fetched.status_code == 200
+    assert fetched.json()["description"] == "LTS"
+
+
+def test_update_item_not_found(client):
+    response = client.put(
+        "/items/999",
+        json={"name": "Missing", "description": "Not present"}
+    )
+
+    assert response.status_code == 404
+
+
+def test_delete_item_not_found(client):
+    response = client.delete("/items/999")
     assert response.status_code == 404

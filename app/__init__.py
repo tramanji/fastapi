@@ -1,0 +1,1 @@
+"""FastAPI inventory application package."""
